@@ -1,0 +1,29 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Kubernetes Service — Load Balancer for Ad Events Pods
+#
+#  WHY A SERVICE?
+#    Pods are ephemeral — they can be killed, restarted, or rescheduled
+#    to different nodes at any time. A Service provides a stable DNS name
+#    and IP that routes traffic to healthy pods via round-robin.
+#
+#  TYPE: ClusterIP (internal) vs LoadBalancer (external)
+#    ClusterIP = only accessible within the cluster (default for microservices)
+#    LoadBalancer = gets an external AWS ELB/NLB IP (for public-facing APIs)
+#    We use LoadBalancer here since game clients need to reach this service.
+# ═══════════════════════════════════════════════════════════════════
+apiVersion: v1
+kind: Service
+metadata:
+  name: ad-events-service
+  namespace: ad-events
+  labels:
+    app: ad-events-service
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 80          # External port (what clients connect to)
+      targetPort: 8080   # Pod port (where Spring Boot listens)
+      protocol: TCP
+      name: http
+  selector:
+    app: ad-events-service  # Routes to pods with this label

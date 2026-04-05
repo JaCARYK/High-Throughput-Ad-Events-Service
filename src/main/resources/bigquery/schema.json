@@ -1,0 +1,48 @@
+[
+  {
+    "_comment": "BigQuery Table Schema for ad_events.raw_events",
+    "_design_note": "PARTITIONED by event_timestamp (time-range scans only touch relevant partitions), CLUSTERED by publisher_id (per-publisher aggregations are pre-sorted)."
+  },
+  {
+    "name": "event_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique event identifier (e.g., evt-abc123)"
+  },
+  {
+    "name": "event_type",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "IMPRESSION or CLICK"
+  },
+  {
+    "name": "publisher_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Game publisher ID (e.g., pub-minecraft). CLUSTER key for fast per-publisher queries."
+  },
+  {
+    "name": "ad_unit_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Ad placement identifier (e.g., ad-banner-top, ad-rewarded-video)"
+  },
+  {
+    "name": "session_id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Player session ID  - ties events to a single gameplay session"
+  },
+  {
+    "name": "event_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "When the event occurred. PARTITION key  - queries with time filters only scan relevant partitions."
+  },
+  {
+    "name": "ingestion_timestamp",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED",
+    "description": "When the event was received by our service. Used to measure ingestion lag."
+  }
+]

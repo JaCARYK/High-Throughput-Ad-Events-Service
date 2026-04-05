@@ -1,0 +1,57 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Horizontal Pod Autoscaler (HPA)
+#
+#  WHAT IT DOES:
+#    Automatically scales the number of pods based on CPU utilization.
+#    More traffic → more pods. Less traffic → fewer pods.
+#
+#  WHY HPA (and not manual scaling)?
+#    Game launches are unpredictable. A major title release could spike
+#    ad traffic 10x in minutes. Manual scaling can't react that fast.
+#    HPA checks metrics every 15 seconds and adjusts automatically.
+#
+#  SCALING MATH:
+#    Each pod handles ~5,000 events/sec at 70% CPU.
+#    2 pods  =  10,000 events/sec  =   864M events/day (quiet day)
+#    10 pods =  50,000 events/sec  =  4.3B events/day (launch day)
+#    This meets the "billions of requests per day" requirement.
+# ═══════════════════════════════════════════════════════════════════
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ad-events-service-hpa
+  namespace: ad-events
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ad-events-service
+
+  # Scale range: 2 (always-on) to 10 (burst capacity)
+  minReplicas: 2
+  maxReplicas: 10
+
+  metrics:
+    # Scale based on CPU utilization
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70  # Scale up when avg CPU > 70%
+
+  # ── Scaling Behavior ──
+  # Controls how fast we scale up/down to prevent flapping
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60   # Wait 60s before scaling up again
+      policies:
+        - type: Pods
+          value: 2                      # Add at most 2 pods per scale event
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300  # Wait 5 min before scaling down
+      policies:                         # (prevents premature scale-down
+        - type: Pods                    #  during brief traffic dips)
+          value: 1
+          periodSeconds: 120

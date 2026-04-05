@@ -1,0 +1,61 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Application Configuration - Ad Events Service
+#
+#  Spring Boot reads this file on startup. Values can be overridden
+#  via environment variables (e.g., SERVER_PORT=9090 overrides server.port).
+#  In Kubernetes, we use env vars from ConfigMaps and Secrets.
+# ═══════════════════════════════════════════════════════════════════
+
+server:
+  port: 8080
+
+  # ── Tomcat tuning for high throughput ──
+  tomcat:
+    threads:
+      max: 200          # Max HTTP threads (default: 200)
+      min-spare: 20     # Keep 20 threads warm for instant response
+    max-connections: 10000
+    accept-count: 100   # Queue up to 100 connections when all threads busy
+
+spring:
+  application:
+    name: ad-events-service
+
+  # Jackson JSON configuration
+  jackson:
+    # Use streaming for better memory efficiency under load
+    serialization:
+      write-dates-as-timestamps: true
+    default-property-inclusion: non_null
+
+# ── Spring Actuator ──
+# Exposes health, metrics, and Prometheus endpoints.
+# In production, you'd restrict these via Spring Security.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+# ── BigQuery Configuration ──
+# In local dev (default profile): events are logged, not exported.
+# In cloud profile: events stream to real BigQuery tables.
+bigquery:
+  project-id: ad-events-demo
+  dataset: ad_events
+  table: raw_events
+  export-interval-ms: 30000  # Export batch every 30 seconds
+
+# ── Logging ──
+logging:
+  level:
+    com.xboxads: INFO
+    org.springframework: WARN
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

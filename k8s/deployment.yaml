@@ -1,0 +1,97 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Kubernetes Deployment — Ad Events Service
+#
+#  This defines HOW the service runs in a K8s cluster:
+#    - 2 replicas minimum (high availability)
+#    - Resource requests/limits (prevents noisy neighbor issues)
+#    - Liveness + readiness probes (auto-restart unhealthy pods)
+#    - Rolling update strategy (zero-downtime deploys)
+# ═══════════════════════════════════════════════════════════════════
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ad-events-service
+  namespace: ad-events
+  labels:
+    app: ad-events-service
+    team: ad-platform
+spec:
+  replicas: 2  # ← Minimum pods; HPA can scale this up to 10
+
+  # ── Rolling Update Strategy ──
+  # WHY: Zero-downtime deploys. K8s replaces pods one at a time,
+  # ensuring at least 1 pod is always serving traffic during deploy.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # At most 1 extra pod during update
+      maxUnavailable: 0   # Never have 0 ready pods
+
+  selector:
+    matchLabels:
+      app: ad-events-service
+
+  template:
+    metadata:
+      labels:
+        app: ad-events-service
+      annotations:
+        # Prometheus auto-discovery — tells Prometheus to scrape this pod
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      containers:
+        - name: ad-events-service
+          image: your-registry/ad-events-service:1.0.0
+          ports:
+            - containerPort: 8080
+              name: http
+
+          # ── Environment Variables ──
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "cloud"
+            - name: JAVA_OPTS
+              value: "-XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -XX:+UseStringDeduplication"
+            # BigQuery config (would come from K8s Secret in production)
+            - name: BIGQUERY_PROJECT_ID
+              value: "ad-events-demo"
+
+          # ── Resource Requests & Limits ──
+          # WHY: Prevents a single pod from consuming all node resources.
+          # request = guaranteed minimum; limit = hard cap.
+          resources:
+            requests:
+              cpu: "500m"      # 0.5 CPU cores guaranteed
+              memory: "256Mi"  # 256MB RAM guaranteed
+            limits:
+              cpu: "2000m"     # Max 2 CPU cores (burst)
+              memory: "512Mi"  # Max 512MB RAM (OOMKilled if exceeded)
+
+          # ── Liveness Probe ──
+          # WHY: If the service is stuck (deadlock, infinite loop),
+          # K8s will restart the pod automatically.
+          livenessProbe:
+            httpGet:
+              path: /api/v1/events/health
+              port: 8080
+            initialDelaySeconds: 30   # Wait for Spring Boot to start
+            periodSeconds: 10
+            failureThreshold: 3       # 3 failures = restart
+
+          # ── Readiness Probe ──
+          # WHY: Don't send traffic to a pod that's still starting up.
+          # K8s removes unready pods from the Service load balancer.
+          readinessProbe:
+            httpGet:
+              path: /api/v1/events/health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            failureThreshold: 2
+
+      # ── Graceful Shutdown ──
+      # Give the pod 30 seconds to finish processing buffered events
+      # before K8s force-kills it. Prevents data loss during deploys.
+      terminationGracePeriodSeconds: 30

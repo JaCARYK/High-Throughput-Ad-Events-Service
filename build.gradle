@@ -1,0 +1,57 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.2.4'
+    id 'io.spring.dependency-management' version '1.1.4'
+}
+
+group = 'com.xboxads'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // ── Spring Boot Core ──
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // ── Metrics & Monitoring ──
+    // Why Micrometer? It's the Spring ecosystem standard for metrics export.
+    // Prometheus is the de-facto cloud-native metrics store, pairs with Grafana.
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    // ── Google BigQuery ──
+    // Why BigQuery? Serverless analytics at "billions of rows" scale — no sharding
+    // or infrastructure to manage. Perfect for ad event analysis at Xbox scale.
+    implementation 'com.google.cloud:google-cloud-bigquery:2.38.1'
+
+    // ── Jackson Streaming API ──
+    // Why streaming? Standard ObjectMapper creates excessive short-lived objects
+    // under high load, triggering GC pauses. Streaming reduces memory overhead
+    // and keeps p95 latency stable — critical for real-time ad serving.
+    implementation 'com.fasterxml.jackson.core:jackson-core'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
+    // ── Lombok (reduces boilerplate) ──
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // ── Testing ──
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// ── Build Info for /actuator/info endpoint ──
+springBoot {
+    buildInfo()
+}

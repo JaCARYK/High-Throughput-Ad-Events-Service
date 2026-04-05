@@ -1,0 +1,11 @@
+build/
+.gradle/
+*.class
+*.jar
+*.log
+.idea/
+*.iml
+.DS_Store
+*.jtl
+report/
+src/main/resources/static/js/config.js

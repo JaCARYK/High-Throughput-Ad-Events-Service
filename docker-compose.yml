@@ -1,0 +1,44 @@
+# ═══════════════════════════════════════════════════════════════════
+#  Docker Compose — Local Development
+#
+#  Spins up the ad events service with one command: docker-compose up
+#
+#  WHY DOCKER COMPOSE (and not just docker run)?
+#    In production, you'd have multiple services (ad-events, prometheus,
+#    grafana, etc.) that need to communicate. Compose defines the whole
+#    stack in one file. For this project, it's a single service, but the
+#    pattern is set up for expansion.
+# ═══════════════════════════════════════════════════════════════════
+version: '3.8'
+
+services:
+  ad-events-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ad-events-service
+    ports:
+      - "8080:8080"
+    environment:
+      # Spring profile — "default" uses in-memory BQ mock
+      # Change to "cloud" and add GOOGLE_APPLICATION_CREDENTIALS for real BQ
+      - SPRING_PROFILES_ACTIVE=default
+
+      # JVM tuning for container environment
+      - JAVA_OPTS=-XX:+UseG1GC -XX:MaxRAMPercentage=75.0 -XX:+UseStringDeduplication
+    # Resource limits — mirrors what K8s would enforce
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/v1/events/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped

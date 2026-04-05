@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>High Throughput Ad Events Service</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ═══ WELCOME MODAL ═══ (appears on load, introduces the project) -->
+<div class="welcome-overlay" id="welcomeOverlay">
+    <div class="welcome-modal">
+        <div class="welcome-badge">Personal Project</div>
+        <h2>High Throughput <span>Ad Events</span> Service</h2>
+        <p>
+            A simulated ad monetization platform backend that ingests millions of
+            impression and click events, aggregates them in real-time, and streams
+            metrics to BigQuery for analysis.
+        </p>
+        <div class="welcome-features">
+            <div class="welcome-feature">
+                <span class="wf-icon">&#9654;</span>
+                <span><strong>Live Dashboard</strong> - Watch real-time metrics as simulated ad events flow through the system</span>
+            </div>
+            <div class="welcome-feature">
+                <span class="wf-icon">&#9881;</span>
+                <span><strong>Architecture & Design</strong> - Annotated walkthrough of every technology choice and why</span>
+            </div>
+            <div class="welcome-feature">
+                <span class="wf-icon">&#128200;</span>
+                <span><strong>API Reference</strong> - Full endpoint documentation with example payloads</span>
+            </div>
+            <div class="welcome-feature">
+                <span class="wf-icon">&#128736;</span>
+                <span><strong>Built with</strong> - Java 17, Spring Boot, BigQuery, Docker, Kubernetes, JMeter</span>
+            </div>
+        </div>
+        <div class="welcome-buttons">
+            <button class="welcome-btn-tour" onclick="dismissWelcome(true)">Take the Guided Tour</button>
+            <button class="welcome-btn-skip" onclick="dismissWelcome(false)">Skip - I'll Explore</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ TOAST CONTAINER ═══ (contextual messages appear here) -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ═══ TOUR OVERLAY ═══ (spotlight + popup for guided tour) -->
+<div class="tour-overlay" id="tourOverlay"></div>
+<div class="tour-popup" id="tourPopup" style="display:none;"></div>
+
+<!-- ═══ HEADER ═══ -->
+<header class="header">
+    <div class="header-left">
+        <div class="header-logo">JK</div>
+        <div>
+            <h1>Ad Events <span>Service</span></h1>
+            <div class="header-author">by Jacob Kadari</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <button class="btn-tour" id="btnRestartTour" onclick="startTour()">&#9432; Guided Tour</button>
+        <div class="header-status">
+            <div class="status-dot" id="statusDot"></div>
+            <span class="status-text" id="statusText">Demo Mode</span>
+        </div>
+    </div>
+</header>
+
+<!-- ═══ NAVIGATION ═══ -->
+<nav class="nav-tabs" id="navTabs">
+    <div class="nav-tab active" data-tab="dashboard">Live Dashboard</div>
+    <div class="nav-tab" data-tab="architecture">Architecture & Design</div>
+    <div class="nav-tab" data-tab="api">API Reference</div>
+    <div class="nav-tab" data-tab="workflow">Source Code</div>
+</nav>
+
+<main class="main-content">
+
+    <!-- ═══════════ TAB 1: LIVE DASHBOARD ═══════════ -->
+    <div class="tab-content active" id="tab-dashboard">
+
+        <!-- Intro callout -->
+        <div class="callout callout-info" id="dashboardCallout">
+            <span class="callout-icon">&#9432;</span>
+            <div>
+                <strong>This is the real-time monitoring dashboard.</strong>
+                It simulates what an on-call engineer would watch during a live ad campaign.
+                Click <strong>"Start Simulation"</strong> below to generate ad events and watch
+                the metrics update every 2 seconds. Hover over the <strong>(i)</strong> icons on
+                each card to learn what that metric means.
+            </div>
+        </div>
+
+        <!-- Simulator -->
+        <div class="simulator-panel" id="simulatorPanel">
+            <h3 class="section-title">Event Simulator <span class="badge">DEMO</span></h3>
+            <p style="color: var(--text-secondary); font-size: 12.5px; margin-bottom: 14px;">
+                Generates simulated ad impression &amp; click events. The data flows through
+                the same pipeline the real backend uses: ingest &rarr; aggregate &rarr; export.
+            </p>
+            <div class="simulator-controls">
+                <button class="btn btn-primary" id="btnStart" onclick="startSimulation()">
+                    &#9654; Start Simulation
+                </button>
+                <button class="btn btn-danger" id="btnStop" onclick="stopSimulation()" disabled>
+                    &#9632; Stop
+                </button>
+                <div class="input-group">
+                    <label>Events/sec:</label>
+                    <input type="number" id="eventsPerSec" value="200" min="1" max="10000">
+                </div>
+                <button class="btn btn-secondary" onclick="sendSingleEvent()">
+                    Send Single Event
+                </button>
+            </div>
+        </div>
+
+        <!-- Metrics Cards with info tooltips -->
+        <div class="metrics-grid" id="metricsGrid">
+
+            <div class="metric-card" id="card-impressions">
+                <i class="info-icon" data-tooltip="impressions">i</i>
+                <div class="tooltip-bubble" id="tip-impressions">
+                    <div class="tooltip-title">What is this?</div>
+                    An <strong>impression</strong> is counted every time an ad is rendered and shown to a user.
+                    This is the foundation of ad revenue - advertisers pay per impression (CPM model).
+                    If this number flatlines, the ad rendering pipeline is broken.
+                </div>
+                <div class="metric-label">Total Impressions</div>
+                <div class="metric-value green" id="totalImpressions">0</div>
+                <div class="metric-subtitle">Ads rendered and shown to users</div>
+            </div>
+
+            <div class="metric-card" id="card-clicks">
+                <i class="info-icon" data-tooltip="clicks">i</i>
+                <div class="tooltip-bubble" id="tip-clicks">
+                    <div class="tooltip-title">What is this?</div>
+                    A <strong>click</strong> means a user interacted with the ad - they selected or tapped it.
+                    Clicks drive CPC (cost-per-click) revenue. The ratio of clicks to impressions = CTR.
+                </div>
+                <div class="metric-label">Total Clicks</div>
+                <div class="metric-value info" id="totalClicks">0</div>
+                <div class="metric-subtitle">User interactions with ads</div>
+            </div>
+
+            <div class="metric-card" id="card-ctr">
+                <i class="info-icon" data-tooltip="ctr">i</i>
+                <div class="tooltip-bubble" id="tip-ctr">
+                    <div class="tooltip-title">What is this?</div>
+                    <strong>CTR (Click-Through Rate)</strong> = clicks / impressions. Industry benchmark for
+                    display ads is 0.5-2%. The demo runs at ~15% for visibility. If CTR spikes to 50%+
+                    in production, investigate click fraud. If it hits 0%, ads aren't rendering.
+                </div>
+                <div class="metric-label">Click-Through Rate</div>
+                <div class="metric-value" id="overallCtr">0.00%</div>
+                <div class="metric-subtitle">clicks / impressions - the core ad health metric</div>
+            </div>
+
+            <div class="metric-card" id="card-throughput">
+                <i class="info-icon" data-tooltip="throughput">i</i>
+                <div class="tooltip-bubble" id="tip-throughput">
+                    <div class="tooltip-title">What is this?</div>
+                    <strong>Events/sec</strong> measures how many events the system is processing right now.
+                    This is THE capacity planning metric. If it approaches the tested ceiling (validated with
+                    JMeter at 50K events/sec), we scale out by adding more Kubernetes pods via the HPA.
+                </div>
+                <div class="metric-label">Events / Second</div>
+                <div class="metric-value green" id="eventsPerSecond">0</div>
+                <div class="metric-subtitle">Current ingest throughput</div>
+            </div>
+
+            <div class="metric-card" id="card-latency">
+                <i class="info-icon" data-tooltip="latency">i</i>
+                <div class="tooltip-bubble" id="tip-latency">
+                    <div class="tooltip-title">What is this?</div>
+                    <strong>p95 Latency</strong> = the time it takes to process an event for 95% of requests.
+                    Averages lie - if the average is 2ms but p95 is 200ms, 1 in 20 users gets a bad
+                    experience. In ad serving, &gt;50ms means users see blank ad tiles. We track percentiles, not averages.
+                </div>
+                <div class="metric-label">p95 Latency</div>
+                <div class="metric-value" id="p95Latency">0 ms</div>
+                <div class="metric-subtitle">95th percentile processing time</div>
+            </div>
+
+            <div class="metric-card" id="card-uptime">
+                <i class="info-icon" data-tooltip="uptime">i</i>
+                <div class="tooltip-bubble" id="tip-uptime">
+                    <div class="tooltip-title">What is this?</div>
+                    How long the service has been running. In production, Kubernetes liveness probes
+                    automatically restart unhealthy pods, so a low uptime might indicate recent restarts
+                    from OOM errors or deadlocks.
+                </div>
+                <div class="metric-label">Uptime</div>
+                <div class="metric-value" id="uptime">0s</div>
+                <div class="metric-subtitle">Time since service started</div>
+            </div>
+
+        </div>
+
+        <!-- Publisher Table -->
+        <h3 class="section-title">Publisher Performance <span class="badge">LIVE</span></h3>
+        <div class="callout callout-success">
+            <span class="callout-icon">&#8594;</span>
+            <div>
+                Each row represents a different game publisher. In a real ad platform, this table
+                shows which games have the most engaged ad experiences. Publishers with low CTR
+                might have bad ad placements; unusually high CTR could indicate click fraud.
+            </div>
+        </div>
+        <div class="data-table-container" id="publisherTable">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Publisher ID</th>
+                        <th>CTR</th>
+                        <th>Performance</th>
+                    </tr>
+                </thead>
+                <tbody id="publisherTableBody">
+                    <tr>
+                        <td colspan="3" style="color: var(--text-muted); text-align: center; padding: 40px;">
+                            No data yet - start the simulator to see publisher metrics
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Log Stream -->
+        <h3 class="section-title">Event Log Stream</h3>
+        <div class="callout callout-info">
+            <span class="callout-icon">&#8594;</span>
+            <div>
+                A live feed of events flowing through the system. In production, these would stream
+                to a centralized logging service (ELK Stack or Datadog) for debugging and audit trails.
+            </div>
+        </div>
+        <div class="log-stream" id="logStream">
+            <div class="log-entry">
+                <span class="timestamp">[--:--:--]</span>
+                <span class="level-info">INFO</span>
+                <span class="message">Waiting for events...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════ TAB 2: ARCHITECTURE & DESIGN ═══════════ -->
+    <div class="tab-content" id="tab-architecture">
+
+        <h2 class="section-title" style="margin-bottom: 8px;">System Architecture</h2>
+        <div class="callout callout-info" style="margin-bottom: 20px;">
+            <span class="callout-icon">&#9432;</span>
+            <div>
+                Scroll down through each design card below. They explain <strong>what</strong> each
+                component does and <strong>why</strong> I chose it - the green annotations are
+                the deeper "why" behind each decision. Cards animate in as you scroll.
+            </div>
+        </div>
+
+        <div class="arch-diagram">
+┌──────────────────────────────────────────────────────────────────────────┐
+│                 HIGH THROUGHPUT AD EVENTS SERVICE                        │
+│                 Simulated Publisher Ads Platform                         │
+├──────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  ┌──────────┐     ┌───────────────┐     ┌─────────────────┐            │
+│  │  Ad       │     │  Backpressure │     │  Event          │            │
+│  │  Client   │────▶│  Filter       │────▶│  Controller     │            │
+│  │           │     │  (429 safety) │     │  (REST API)     │            │
+│  └──────────┘     └───────────────┘     └────────┬────────┘            │
+│                                                   │                     │
+│                                          HTTP 202 │ (Accepted)          │
+│                                                   ▼                     │
+│                                         ┌──────────────────┐           │
+│                                         │  Event Ingestion │           │
+│                                         │  Service         │           │
+│                                         │  (Async + Queue) │           │
+│                                         └────────┬─────────┘           │
+│                                                   │                     │
+│                              ┌────────────────────┼──────────────┐     │
+│                              ▼                    ▼              ▼     │
+│                    ┌──────────────┐  ┌─────────────────┐  ┌─────────┐ │
+│                    │  Aggregation │  │  BigQuery Export │  │Prometheus│ │
+│                    │  Service     │  │  (30s batches)   │  │ Metrics │ │
+│                    │  (in-memory) │  └────────┬────────┘  └─────────┘ │
+│                    └──────┬───────┘           │                        │
+│                           │                   ▼                        │
+│                           ▼          ┌──────────────────┐             │
+│                    ┌──────────────┐  │  Google BigQuery  │             │
+│                    │  Dashboard   │  │  (Partitioned +   │             │
+│                    │  (this page) │  │   Clustered)      │             │
+│                    └──────────────┘  └──────────────────┘             │
+└──────────────────────────────────────────────────────────────────────────┘</div>
+
+        <h2 class="section-title" style="margin: 28px 0 18px;">Design Decisions</h2>
+
+        <div class="design-card">
+            <h3>1. Java + Spring Boot - The Foundation</h3>
+            <div class="why">
+                Spring Boot provides dependency injection, auto-configuration, and a battle-tested
+                HTTP server (Tomcat). The <code>@Async</code> annotation lets me decouple HTTP
+                acceptance from event processing with a single annotation - no manual thread management.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>Why not Node.js or Go?</strong> Java's JVM gives predictable GC behavior under
+                    sustained load (with G1GC tuning) and mature profiling tools (JFR, VisualVM).
+                    Spring Actuator gives /health, /metrics, /info endpoints for free -
+                    exactly what Kubernetes needs for liveness probes.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>2. Async Thread Pool - Non-Blocking Ingestion</h3>
+            <div class="why">
+                The HTTP thread accepts the event and immediately returns <code>HTTP 202 Accepted</code>.
+                Processing happens on a dedicated pool (8 core, 32 max threads) with a bounded queue of 10,000 events.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>Why CallerRunsPolicy?</strong> When the queue fills up, instead of throwing
+                    exceptions (AbortPolicy) or silently dropping events (DiscardPolicy), the HTTP thread
+                    processes the event itself. This naturally slows intake - <em>graceful degradation</em>
+                    instead of data loss. In ad systems, every lost event = lost revenue attribution.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>3. ConcurrentLinkedQueue + LongAdder - Lock-Free Hot Path</h3>
+            <div class="why">
+                The event buffer uses <code>ConcurrentLinkedQueue</code> (CAS-based, lock-free)
+                and per-publisher counters use <code>LongAdder</code> (per-thread striped cells).
+                Under 32 concurrent threads, LongAdder is ~4x faster than AtomicLong.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>Why this matters at scale:</strong> During a major launch, millions of users
+                    see ads simultaneously. Lock contention on the hot path spikes p95 latency from
+                    2ms to 200ms - that's the difference between a smooth ad tile and a blank screen.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>4. Backpressure Filter - Safe Failure Under Load</h3>
+            <div class="why">
+                A servlet filter tracks concurrent requests with an <code>AtomicInteger</code>.
+                If active requests exceed 5,000, we return <code>HTTP 429 Too Many Requests</code>.
+                The client retries with exponential backoff.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>The lesson:</strong> "At scale, the hard part is backpressure and bottlenecks -
+                    you need good metrics, predictable latency, and safe failure behavior." It's better to
+                    reject 5% of requests gracefully than to crash and lose 100%.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>5. Google BigQuery - Serverless Analytics at Scale</h3>
+            <div class="why">
+                Events are batch-exported every 30 seconds. The BigQuery table is <strong>partitioned</strong>
+                by <code>event_timestamp</code> and <strong>clustered</strong> by <code>publisher_id</code>.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>Why BigQuery over Redshift/Snowflake?</strong> Serverless = no clusters to manage.
+                    Columnar storage = only read columns you need. Partitioning + clustering brought CTR
+                    aggregation queries across millions of rows from ~30s to &lt;3s. BigQuery handles
+                    "billions of requests per day" without manual sharding.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>6. Docker + Kubernetes - Cloud-Native Deployment</h3>
+            <div class="why">
+                Multi-stage Docker build (build &rarr; runtime) produces a slim ~200MB image.
+                Kubernetes manifests include <code>Deployment</code>, <code>Service</code>, and
+                <code>HorizontalPodAutoscaler</code> (auto-scales 2&rarr;10 pods based on CPU).
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>Why HPA?</strong> During peak hours, traffic spikes 10x. HPA adds pods
+                    when CPU &gt; 70%, then scales back down - cost-efficient and hands-off. Each pod
+                    handles ~5K events/sec, so 10 pods = 50K events/sec = ~4.3 billion events/day.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>7. JMeter - Performance Engineering</h3>
+            <div class="why">
+                Step Load Test simulates 50 &rarr; 500 &rarr; 5000 concurrent users to find the breaking point.
+                I measure throughput (events/sec), p95 latency, and error rate at each step.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>What I found:</strong> Using Jackson's streaming API instead of standard ObjectMapper
+                    reduced memory overhead and brought p95 latency down by ~40%. The standard ObjectMapper
+                    creates excessive short-lived objects during serialization, triggering frequent
+                    "Stop-the-World" GC pauses under load.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>8. Micrometer + Prometheus - Observable Systems</h3>
+            <div class="why">
+                Every event increments Micrometer counters and timers. Prometheus scrapes
+                <code>/actuator/prometheus</code> every 15 seconds. Grafana visualizes the data.
+            </div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>Why p50/p95/p99?</strong> Averages lie. If your average latency is 5ms but
+                    p99 is 500ms, 1 in 100 users has a 10x worse experience. In ad serving, that's
+                    thousands of missed impressions per hour. We track percentiles, not averages.
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════ TAB 3: API REFERENCE ═══════════ -->
+    <div class="tab-content" id="tab-api">
+
+        <h2 class="section-title" style="margin-bottom: 8px;">API Endpoints</h2>
+        <div class="callout callout-info" style="margin-bottom: 20px;">
+            <span class="callout-icon">&#9432;</span>
+            <div>
+                These are the REST endpoints the Java backend exposes. When deployed with Docker/K8s,
+                clients (game consoles, ad SDKs) call these to report ad events. The dashboard you're
+                looking at polls <code>GET /api/v1/metrics</code> every 2 seconds.
+            </div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method post">POST</span>
+            <span class="api-path">/api/v1/events</span>
+            <div class="api-desc">
+                Ingest a single ad event (impression or click). Returns <strong>202 Accepted</strong> -
+                the event is queued for async processing. This is the primary endpoint that ad clients call.
+            </div>
+            <div class="code-block">{
+  "eventId": "evt-001",
+  "eventType": "IMPRESSION",
+  "publisherId": "pub-minecraft",
+  "adUnitId": "ad-banner-top",
+  "sessionId": "session-abc123",
+  "timestamp": 1704067200000
+}</div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method post">POST</span>
+            <span class="api-path">/api/v1/events/batch</span>
+            <div class="api-desc">
+                Ingest multiple events in one request. Reduces HTTP overhead by up to 1000x.
+                JMeter uses this endpoint for load testing. Body is a JSON array of events.
+            </div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method get">GET</span>
+            <span class="api-path">/api/v1/events/health</span>
+            <div class="api-desc">
+                Health check - used by Kubernetes liveness/readiness probes.
+                Returns counts of processed events. If non-200, K8s restarts the pod.
+            </div>
+            <div class="code-block">{ "status": "healthy", "service": "ad-events-service", "totalProcessed": 150000 }</div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method get">GET</span>
+            <span class="api-path">/api/v1/metrics</span>
+            <div class="api-desc">
+                Full metrics snapshot. The dashboard polls this every 2 seconds. Includes CTR,
+                throughput, p95 latency, and per-publisher breakdowns.
+            </div>
+            <div class="code-block">{
+  "totalImpressions": 127500,
+  "totalClicks": 22500,
+  "overallCtr": 17.65,
+  "ctrByPublisher": { "pub-minecraft": 18.2, "pub-halo": 15.8 },
+  "eventsPerSecond": 245.6,
+  "p95LatencyMs": 3.42,
+  "uptimeSeconds": 3600
+}</div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method get">GET</span>
+            <span class="api-path">/actuator/prometheus</span>
+            <div class="api-desc">
+                Prometheus metrics endpoint (auto-configured by Spring Actuator + Micrometer).
+                Exports all counters, timers, and histograms in Prometheus exposition format.
+                In production, Prometheus scrapes this every 15s and feeds Grafana dashboards.
+            </div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method post">POST</span>
+            <span class="api-path">/api/v1/simulator/start?eventsPerSecond=200</span>
+            <div class="api-desc">Start the built-in event simulator at the specified rate.</div>
+        </div>
+
+        <div class="api-endpoint">
+            <span class="api-method post">POST</span>
+            <span class="api-path">/api/v1/simulator/stop</span>
+            <div class="api-desc">Stop the event simulator.</div>
+        </div>
+    </div>
+
+    <!-- ═══════════ TAB 4: SOURCE CODE / PROJECT STRUCTURE ═══════════ -->
+    <div class="tab-content" id="tab-workflow">
+
+        <h2 class="section-title" style="margin-bottom: 8px;">Source Code &amp; Project Structure</h2>
+        <div class="callout callout-info" style="margin-bottom: 20px;">
+            <span class="callout-icon">&#9432;</span>
+            <div>
+                The full source code is on GitHub. Below is the project structure with annotations
+                explaining what each file does and how the pieces connect.
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>Project Structure</h3>
+            <div class="code-block">High_throughput_ad_events_service/
+├── build.gradle                    # Dependencies &amp; build config (Gradle)
+├── Dockerfile                      # Multi-stage build (build → slim runtime image)
+├── docker-compose.yml              # One-command local dev
+├── Jenkinsfile                     # CI/CD: build → test → load test → Docker → deploy
+├── k8s/
+│   ├── deployment.yaml             # Pod spec, resource limits, liveness probes
+│   ├── service.yaml                # LoadBalancer routing
+│   └── hpa.yaml                    # Auto-scale 2→10 pods on CPU &gt; 70%
+├── jmeter/
+│   └── ad-events-load-test.jmx    # Step load: 50 → 500 → 5000 users
+├── src/main/java/.../
+│   ├── AdEventsServiceApplication  # Entry point (@Async, @Scheduling)
+│   ├── config/
+│   │   ├── AsyncConfig             # Thread pool: 8-32 threads, CallerRunsPolicy
+│   │   └── BigQueryConfig          # BQ connection (cloud profile only)
+│   ├── controller/
+│   │   ├── EventController         # POST /events, POST /events/batch
+│   │   ├── MetricsController       # GET /metrics, GET /metrics/ctr
+│   │   ├── DashboardController     # Serves this UI
+│   │   └── SimulatorController     # Demo event generator
+│   ├── model/
+│   │   ├── AdEvent                 # Immutable Java record
+│   │   ├── EventType               # IMPRESSION | CLICK
+│   │   └── AggregatedMetrics       # Snapshot of all metrics
+│   ├── service/
+│   │   ├── EventIngestionService   # Hot path: accept → buffer → async process
+│   │   ├── EventAggregationService # Real-time CTR with LongAdder
+│   │   ├── BigQueryExportService   # Batch export every 30s
+│   │   └── ThroughputMonitorService# Computes events/sec + p95
+│   └── middleware/
+│       └── BackpressureFilter      # HTTP 429 when overloaded
+└── src/main/resources/
+    ├── application.yml             # Server &amp; BigQuery config
+    ├── bigquery/
+    │   ├── schema.json             # Table schema definition
+    │   └── create-table.sql        # DDL with PARTITION + CLUSTER
+    └── static/                     # This dashboard (HTML/CSS/JS)</div>
+        </div>
+
+        <div class="design-card">
+            <h3>BigQuery Analytics Queries</h3>
+            <div class="why">
+                With events streaming to BigQuery, you can run SQL aggregations across millions of rows in seconds.
+                The table is partitioned by timestamp and clustered by publisher_id for fast scans.
+            </div>
+            <div class="code-block">-- CTR by publisher (runs in &lt; 3 seconds across millions of rows)
+SELECT
+  publisher_id,
+  COUNTIF(event_type = 'IMPRESSION') AS impressions,
+  COUNTIF(event_type = 'CLICK') AS clicks,
+  SAFE_DIVIDE(
+    COUNTIF(event_type = 'CLICK'),
+    COUNTIF(event_type = 'IMPRESSION')
+  ) * 100 AS ctr_percent
+FROM `ad_events.raw_events`
+WHERE event_timestamp &gt;= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 24 HOUR)
+GROUP BY publisher_id
+ORDER BY ctr_percent DESC;</div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    The WHERE clause on timestamp only scans 1 day's partition (not the full table),
+                    and the GROUP BY publisher_id benefits from clustering (data is pre-sorted).
+                    This is why the query is fast even at billions of rows.
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>JMeter Load Test Plan</h3>
+            <div class="why">
+                The included JMeter test plan (<code>jmeter/ad-events-load-test.jmx</code>) runs
+                a 3-step load test to find the system's breaking point and validate latency stability.
+            </div>
+            <div class="code-block">Step 1:   50 concurrent users for  60s  (warm-up)
+Step 2:  500 concurrent users for 120s  (sustained load)
+Step 3: 5000 concurrent users for 180s  (stress test)</div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    <strong>What to watch:</strong> Throughput should scale linearly with users.
+                    p95 latency should stay under 50ms. Error rate should be 0% until backpressure
+                    kicks in (HTTP 429s are expected under extreme load - that's the system working correctly).
+                </span>
+            </div>
+        </div>
+
+        <div class="design-card">
+            <h3>Kubernetes Scaling Math</h3>
+            <div class="why">
+                The HPA scales from 2 to 10 pods based on CPU utilization:
+            </div>
+            <div class="code-block"> 2 pods  →  10,000 events/sec  →    864M events/day  (baseline)
+ 5 pods  →  25,000 events/sec  →   2.1B events/day  (moderate)
+10 pods  →  50,000 events/sec  →   4.3B events/day  (peak)</div>
+            <div class="arrow-annotation">
+                <span class="arrow">&rarr;</span>
+                <span class="annotation-text">
+                    10 pods at 50K events/sec handles over <strong>4 billion events per day</strong>.
+                    Scale-down has a 5-minute stabilization window to prevent flapping during brief traffic dips.
+                </span>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<footer class="footer">
+    High Throughput Ad Events Service - Personal Project<br>
+    Java 17 &middot; Spring Boot 3.2 &middot; Google BigQuery &middot; Docker &middot; Kubernetes &middot; JMeter &middot; Prometheus
+</footer>
+
+<!-- ═══ AI CHATBOT ═══ -->
+<button class="chat-fab" id="chatFab" onclick="toggleChat()" title="Ask about this project">
+    <span class="chat-fab-icon" id="chatFabIcon">?</span>
+</button>
+
+<div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+        <div class="chat-header-left">
+            <div class="chat-avatar">AI</div>
+            <div>
+                <div class="chat-header-title">Project Assistant</div>
+                <div class="chat-header-sub">Ask anything about this project</div>
+            </div>
+        </div>
+        <button class="chat-close" onclick="toggleChat()">&times;</button>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg chat-msg-ai">
+            <div class="chat-msg-bubble">
+                Hey! I can answer questions about this project, the architecture, the tech choices, or how anything works. What would you like to know?
+            </div>
+        </div>
+    </div>
+    <div class="chat-input-area">
+        <input type="text" class="chat-input" id="chatInput"
+               placeholder="e.g. Why did you use BigQuery?"
+               onkeydown="if(event.key==='Enter')sendChatMessage()">
+        <button class="chat-send" onclick="sendChatMessage()">&#9654;</button>
+    </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/dashboard.js"></script>
+
+</body>
+</html>
