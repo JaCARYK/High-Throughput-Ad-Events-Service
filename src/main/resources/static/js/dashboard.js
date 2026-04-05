@@ -117,7 +117,7 @@ const tourSteps = [
     {
         target: '#simulatorPanel',
         title: 'Event Simulator',
-        text: 'This is your control panel. Click <strong>"Start Simulation"</strong> to generate fake ad events. The system will begin ingesting impression and click events at the rate you set &mdash; just like a real ad platform receiving traffic from games.',
+        text: 'This is your control panel. Click <strong>"Start Simulation"</strong> to generate fake ad events. The system will begin ingesting impression and click events at the rate you set  - just like a real ad platform receiving traffic from games.',
     },
     {
         target: '#metricsGrid',
@@ -127,7 +127,7 @@ const tourSteps = [
     {
         target: '#publisherTable',
         title: 'Publisher Performance Table',
-        text: 'Each row is a different game publisher. In a real ad platform, this shows which games have the most engaged ad experiences. The <strong>CTR (Click-Through Rate)</strong> is the core health metric &mdash; clicks divided by impressions.',
+        text: 'Each row is a different game publisher. In a real ad platform, this shows which games have the most engaged ad experiences. The <strong>CTR (Click-Through Rate)</strong> is the core health metric  - clicks divided by impressions.',
     },
     {
         target: '#navTabs',
@@ -197,18 +197,37 @@ function showTourStep() {
         </div>
     `;
 
-    // Position popup near the target
+    // Position popup near the target, clamped to viewport
     popup.style.display = 'block';
-    const rect = target.getBoundingClientRect();
 
-    // Place below or above depending on space
-    const spaceBelow = window.innerHeight - rect.bottom;
-    if (spaceBelow > 260) {
-        popup.style.top = (rect.bottom + window.scrollY + 16) + 'px';
-    } else {
-        popup.style.top = (rect.top + window.scrollY - 240) + 'px';
-    }
-    popup.style.left = Math.max(20, Math.min(rect.left, window.innerWidth - 420)) + 'px';
+    // Wait for scroll to finish, then position relative to viewport
+    setTimeout(() => {
+        const rect = target.getBoundingClientRect();
+        const popupHeight = popup.offsetHeight || 260;
+        const popupWidth = popup.offsetWidth || 380;
+
+        // Vertical: prefer below target, fall back to above, clamp to viewport
+        let top;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        if (spaceBelow > popupHeight + 20) {
+            top = rect.bottom + 16;
+        } else if (rect.top > popupHeight + 20) {
+            top = rect.top - popupHeight - 16;
+        } else {
+            // Not enough room above or below, center in viewport
+            top = Math.max(20, (window.innerHeight - popupHeight) / 2);
+        }
+        // Clamp so it never goes off the bottom
+        top = Math.min(top, window.innerHeight - popupHeight - 20);
+        top = Math.max(20, top);
+
+        // Horizontal: clamp to viewport
+        let left = Math.max(20, Math.min(rect.left, window.innerWidth - popupWidth - 20));
+
+        popup.style.top = top + 'px';
+        popup.style.left = left + 'px';
+        popup.style.position = 'fixed';
+    }, 450);
 }
 
 function nextTourStep() {
@@ -343,7 +362,7 @@ function updatePublisherTable(ctrByPub) {
     const pubs = Object.entries(ctrByPub);
 
     if (!pubs.length) {
-        tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);text-align:center;padding:40px;">No data yet &mdash; start the simulator</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted);text-align:center;padding:40px;">No data yet  - start the simulator</td></tr>';
         return;
     }
 
