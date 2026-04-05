@@ -24,7 +24,10 @@
 
 ## Quick Start
 
-### Option 1: Run with Gradle
+### Option 1: Vercel Link
+
+
+### Option 2: Run with Gradle
 ```bash
 # Requires Java 17+
 ./gradlew bootRun
@@ -32,7 +35,7 @@
 # Open dashboard: http://localhost:8080
 ```
 
-### Option 2: Run with Docker
+### Option 3: Run with Docker
 ```bash
 docker build -t ad-events-service .
 docker run -p 8080:8080 ad-events-service
@@ -40,7 +43,7 @@ docker run -p 8080:8080 ad-events-service
 # Open dashboard: http://localhost:8080
 ```
 
-### Option 3: Docker Compose
+### Option 4: Docker Compose
 ```bash
 docker-compose up
 
